@@ -1,63 +1,104 @@
-# Gymnastics Go API Server
+# Gymnastics Go Server
 
-A high-performance Go implementation of the Gymnastics Analytics API Server with Python integration for video processing.
+High-performance Go API server for gymnastics video analysis, classification, and metrics processing. Provides a complete pipeline for analyzing gymnastics videos with pose estimation, technique classification, metrics calculation, and comprehensive overlay generation.
 
 ## 🚀 Features
 
-- **High Performance**: Built with Go for superior concurrency and speed
-- **Python Integration**: Seamlessly calls Python scripts for video processing
-- **MongoDB GridFS**: Efficient video and analytics storage
-- **Video Streaming**: Optimized video streaming with range request support
-- **Async Processing**: Background video processing to prevent timeouts
-- **Health Monitoring**: Comprehensive health checks and system metrics
-- **CORS Support**: Full CORS configuration for web applications
-- **Compression**: Gzip compression for better performance
+- **Complete Analysis Pipeline**: End-to-end video analysis from upload to insights
+- **Frame Classification**: OpenAI-powered technique classification for gymnastics elements
+- **Metrics Integration**: HRNet pose estimation and biomechanical metrics calculation
+- **Overlay Generation**: Comprehensive video overlays with pose skeletons and metrics
+- **MongoDB Integration**: Session and analytics data persistence
+- **Asynchronous Processing**: Background job processing for video analysis
+- **Cloudflare Stream**: Optional video streaming integration
+- **High Performance**: Go implementation with concurrent processing
+- **RESTful API**: Full REST API for all operations
+
+## 📦 Components
+
+### Core Services
+- **Classification Service**: Technique detection using OpenAI GPT-4
+- **Metrics Service**: HRNet pose estimation and biomechanical metrics
+- **Video Processor**: Frame extraction and video processing
+- **Overlay Service**: Comprehensive overlay video generation
+- **Agent Service**: Integration with analytics agent for insights
+
+### API Endpoints
+- `POST /api/v1/analyze/complete` - Complete video analysis pipeline
+- `POST /api/v1/classify/video` - Video classification only
+- `POST /api/v1/overlay/generate` - Generate overlay video
+- `GET /api/v1/analyze/status/:job_id` - Check job status
+- `POST /api/v1/agent/session/:session_id` - Trigger agent insights
 
 ## 📋 Prerequisites
 
 - **Go 1.21+**: [Install Go](https://golang.org/doc/install)
-- **Python 3.8+**: [Install Python](https://www.python.org/downloads/)
-- **MongoDB**: [Install MongoDB](https://docs.mongodb.com/manual/installation/)
-- **Make**: For build automation (optional)
+- **Python 3.8+**: Required for overlay generation scripts
+- **MongoDB**: Optional, for session persistence
+- **OpenAI API Key**: Required for classification (can be skipped with `technique_label`)
+- **HRNet Metrics Server**: Required for pose estimation (default: `http://127.0.0.1:8100`)
 
-## 🛠️ Installation
+## 🔧 Installation
 
-### 1. Clone and Setup
+### 1. Clone the Repository
 
 ```bash
-cd gymnastics-go-server
+git clone https://github.com/hemchande/motion-go-server.git
+cd motion-go-server
+```
+
+### 2. Set Up Environment
+
+```bash
 cp env.example .env
 # Edit .env with your configuration
 ```
 
-### 2. Install Dependencies
+### 3. Install Dependencies
 
 ```bash
 # Install Go dependencies
-make deps
+go mod download
 
-# Install Python dependencies
-make install-python-deps
-
-# Or install everything at once
-make setup
+# Install Python dependencies (for overlay generation)
+pip3 install numpy Pillow requests opencv-python-headless yt-dlp
 ```
 
-### 3. Configure Environment
+### 4. Build the Server
 
-Edit `.env` file with your settings:
+```bash
+# Using Make
+make build
+
+# Or directly with Go
+go build -o bin/gymnastics-server ./cmd/server
+```
+
+## ⚙️ Configuration
+
+### Environment Variables
 
 ```env
-# Database
+# Server Configuration
+SERVER_PORT=5004
+SERVER_HOST=0.0.0.0
+GIN_MODE=release
+
+# MongoDB (Optional)
 MONGODB_URI=mongodb://localhost:27017
 MONGODB_DATABASE=gymnastics_analytics
 
-# MediaPipe Server
-MEDIAPIPE_SERVER_URL=https://extraordinary-gentleness-production.up.railway.app
+# HRNet Metrics Server
+ANALYTICS_SERVICE_URL=http://127.0.0.1:8100
+METRICS_SERVER_URL=http://127.0.0.1:8100
 
-# Server
-PORT=5004
-HOST=0.0.0.0
+# OpenAI (Required for classification)
+OPENAI_API_KEY=your-openai-api-key-here
+
+# Video Configuration
+VIDEO_PROCESSING_DIR=./video_cache
+VIDEO_OUTPUT_DIR=./output_videos
+VIDEO_ANALYTICS_DIR=./analytics
 ```
 
 ## 🏃‍♂️ Running the Server
@@ -68,8 +109,8 @@ HOST=0.0.0.0
 # Build and run
 make run
 
-# Or with hot reload (requires air)
-make dev
+# Or directly
+go run ./cmd/server/main.go
 ```
 
 ### Production Mode
@@ -78,263 +119,295 @@ make dev
 # Set production mode
 export GIN_MODE=release
 
-# Build and run
+# Build
 make build
+
+# Run
 ./bin/gymnastics-server
 ```
 
-## 🐍 Python Integration
+### Using Docker
 
-The Go server can call Python scripts for video processing:
+```bash
+# Build Docker image
+docker build -t gymnastics-go-server .
 
-### How it Works
+# Run container
+docker run -p 5004:5004 \
+  -e OPENAI_API_KEY=your-key \
+  -e METRICS_SERVER_URL=http://host.docker.internal:8100 \
+  gymnastics-go-server
+```
 
-1. **Python Service**: The `PythonService` manages Python script execution
-2. **Script Execution**: Uses `exec.Command` to run Python scripts
-3. **Timeout Management**: Configurable timeouts for Python processes
-4. **Error Handling**: Comprehensive error handling and logging
+## 📖 Usage Examples
 
-### Example Python Script Call
+### Complete Video Analysis
 
-```go
-// In Go code
-result, err := pythonService.ProcessVideoWithAnalytics(videoPath, outputName)
-if err != nil {
-    log.Printf("Python processing failed: %v", err)
+```bash
+curl -X POST http://localhost:5004/api/v1/analyze/complete \
+  -F "video=@video.mp4" \
+  -F "athlete_name=Test Athlete" \
+  -F "session_type=Training" \
+  -F "fps=30" \
+  -F "generate_overlay=true" \
+  -F "run_agent=false" \
+  -F "technique_label=bb_front_aerial"
+```
+
+**Response:**
+```json
+{
+  "job_id": "job_1234567890",
+  "status": "processing",
+  "check_status": "GET /api/v1/analyze/status/job_1234567890"
 }
 ```
 
-### Python Script Requirements
+### Check Job Status
 
-Python scripts should:
-- Accept command-line arguments
-- Output JSON results
-- Handle errors gracefully
-- Return appropriate exit codes
-
-## 📊 API Endpoints
-
-### Health Check
-```
-GET /health
-```
-
-### Video Operations
-```
-GET  /getVideo?video_filename=<filename>
-HEAD /getVideo?video_filename=<filename>
-POST /uploadVideo
-```
-
-### Video Upload
 ```bash
-curl -X POST http://localhost:5004/uploadVideo \
+curl http://localhost:5004/api/v1/analyze/status/job_1234567890
+```
+
+### Generate Overlay Only
+
+```bash
+curl -X POST http://localhost:5004/api/v1/overlay/generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "video_path": "/path/to/video.mp4",
+    "session_id": "session_123",
+    "insights_path": ""
+  }'
+```
+
+### Classification Only
+
+```bash
+curl -X POST http://localhost:5004/api/v1/classify/video \
   -F "video=@video.mp4" \
-  -F "athlete_name=John Doe" \
-  -F "event=Floor Exercise" \
-  -F "auto_analyze=true"
+  -F "fps=10"
 ```
 
-## 🔧 Configuration
+## 🏗️ Architecture
 
-### Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `PORT` | `5004` | Server port |
-| `HOST` | `0.0.0.0` | Server host |
-| `GIN_MODE` | `release` | Gin mode (debug/release) |
-| `MONGODB_URI` | `mongodb://localhost:27017` | MongoDB connection string |
-| `MONGODB_DATABASE` | `gymnastics_analytics` | Database name |
-| `MEDIAPIPE_SERVER_URL` | Railway URL | MediaPipe server URL |
-| `PYTHON_INTERPRETER` | `python3` | Python interpreter path |
-| `PYTHON_TIMEOUT` | `300` | Python script timeout (seconds) |
-
-### Performance Tuning
-
-```env
-# Adjust these for your server
-MAX_WORKERS=4
-REQUEST_TIMEOUT=30
-VIDEO_CHUNK_SIZE=16384
-VIDEO_MAX_VIDEO_SIZE=104857600
 ```
+┌─────────────────────────────────────────────────────┐
+│              Video Upload                            │
+│         POST /api/v1/analyze/complete                │
+└────────────────┬────────────────────────────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────────────────────────┐
+│         Frame Extraction (Video Processor)           │
+│         - Extract frames at specified FPS           │
+│         - Save to temporary directory               │
+└────────────────┬────────────────────────────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────────────────────────┐
+│         Technique Classification                     │
+│         - OpenAI GPT-4 classification               │
+│         - Technique detection per frame             │
+│         - Execution phase detection                 │
+└────────────────┬────────────────────────────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────────────────────────┐
+│         Metrics Calculation (HRNet Server)          │
+│         - Pose estimation                           │
+│         - Biomechanical metrics                     │
+│         - Technique-specific metrics                │
+└────────────────┬────────────────────────────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────────────────────────┐
+│         Overlay Generation                           │
+│         - Pose skeleton overlay                     │
+│         - Metrics visualization                     │
+│         - Technique labels                          │
+└────────────────┬────────────────────────────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────────────────────────┐
+│         Results Storage                              │
+│         - MongoDB (optional)                        │
+│         - JSON files                                │
+│         - Overlay videos                            │
+└─────────────────────────────────────────────────────┘
+```
+
+## 📊 Pipeline Phases
+
+The complete analysis pipeline consists of 6 phases:
+
+1. **Phase 1: Frame Extraction** - Extract frames from video
+2. **Phase 2: Classification** - Detect techniques (can be skipped with `technique_label`)
+3. **Phase 3: Metrics** - Calculate pose and biomechanical metrics
+4. **Phase 4: MongoDB Save** - Persist results (if MongoDB configured)
+5. **Phase 5: Agent Insights** - Generate AI insights (optional)
+6. **Phase 6: Overlay Generation** - Create comprehensive overlay video (optional)
+
+## 🔍 Key Features Explained
+
+### Technique Classification
+
+The server can classify 99+ gymnastics techniques including:
+- **Tumbling**: Back handspring, front tuck, back layout, etc.
+- **Beam Elements**: Front aerial, back handspring, split jump, etc.
+- **Jumps**: Split jump, ring jump, stag jump, etc.
+- **Turns**: Pirouette, fouetté, chainé, etc.
+
+### Metrics Calculation
+
+Calculates 26+ biomechanical metrics per frame:
+- **Pose Metrics**: Body alignment, torso angle, leg extension
+- **Flight Metrics**: Flight time, elevation, height
+- **Rotation Metrics**: Rotation angle, number of rotations
+- **Technique-Specific**: Back arch angle, leg straightness, knee bend, etc.
+
+### Overlay Generation
+
+Generates comprehensive overlay videos with:
+- **Pose Skeletons**: Real-time pose estimation overlay
+- **Metrics Display**: Per-frame metrics visualization
+- **Technique Labels**: Technique identification per frame
+- **Fallback Logic**: Robust error handling with pose reuse
+
+## 🌐 Deployment
+
+### Fly.io Deployment
+
+```bash
+# Deploy to Fly.io
+flyctl launch --no-deploy
+flyctl secrets set OPENAI_API_KEY=your-key
+flyctl deploy
+```
+
+### Docker Deployment
+
+```bash
+# Build
+docker build -t gymnastics-go-server .
+
+# Push to registry
+docker tag gymnastics-go-server your-registry/gymnastics-go-server
+docker push your-registry/gymnastics-go-server
+```
+
+### Google Cloud Run
+
+See `DOCKER_DEPLOYMENT_GUIDE.md` for detailed instructions.
 
 ## 🧪 Testing
 
 ```bash
-# Run tests
-make test
+# Test health endpoint
+curl http://localhost:5004/health
 
-# Test video upload
-curl -X POST http://localhost:5004/uploadVideo \
-  -F "video=@test_video.mp4" \
-  -F "athlete_name=Test Athlete"
+# Test classification
+make test-classification
 
-# Test video streaming
-curl -H "Range: bytes=0-32767" \
-  http://localhost:5004/getVideo?video_filename=test_video.mp4
+# Run all tests
+go test ./...
 ```
 
-## 📈 Performance Benefits
+## 📈 Performance
 
-### Go vs Python Server
+- **Frame Extraction**: ~1-2 seconds per video
+- **Classification**: ~30-60 seconds (depends on frame count and OpenAI API)
+- **Metrics Calculation**: ~2-3 minutes (depends on HRNet server)
+- **Overlay Generation**: ~3-5 minutes per video
+- **Concurrent Jobs**: Up to 10 concurrent video processing jobs
 
-| Metric | Go Server | Python Server | Improvement |
-|--------|-----------|---------------|-------------|
-| **Concurrent Users** | 10,000+ | 100-500 | 20-100x |
-| **Memory Usage** | 50-100MB | 200-500MB | 2-5x less |
-| **Response Time** | 1-5ms | 10-50ms | 5-10x faster |
-| **Video Streaming** | 16KB chunks | 32KB chunks | More reliable |
-| **Error Recovery** | Built-in | Manual | Automatic |
+## 📚 Documentation
 
-### Key Optimizations
+Additional documentation available:
 
-1. **Goroutines**: Handle thousands of concurrent requests
-2. **Memory Management**: Automatic garbage collection
-3. **Chunked Streaming**: 16KB chunks for better reliability
-4. **Connection Pooling**: Efficient database connections
-5. **Compression**: Gzip compression for responses
+- `CLASSIFICATION_SERVICE_README.md` - Classification service details
+- `DOCKER_DEPLOYMENT_GUIDE.md` - Docker deployment instructions
+- `FLY_DEPLOYMENT.md` - Fly.io deployment guide
+- `QUICK_DEPLOYMENT_GUIDE.md` - Quick deployment reference
+- `CLOUDFLARE_STREAM_INTEGRATION.md` - Cloudflare Stream setup
+- `CDN_SETUP_GUIDE.md` - CDN configuration
 
-## 🐳 Docker Support
+## 🔗 Related Projects
 
-```bash
-# Build Docker image
-make docker-build
+- **HRNet Metrics Server**: [hrnet-metrics-server](https://github.com/hemchande/hrnet-metrics-server)
+- **Analytics Agent**: [gymnastics-analytics-agent](https://github.com/hemchande/gymnastics-analytics-agent)
 
-# Run Docker container
-make docker-run
-```
+## 🤝 Contributing
 
-## 🔍 Monitoring
+Contributions welcome! Please:
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
 
-### Health Check Response
+## 📄 License
 
+MIT License - see LICENSE file for details
+
+## 🆘 Support
+
+For issues or questions:
+- Check documentation files in the repository
+- Review `QUICK_START_CLASSIFICATION.md` for setup help
+- Open an issue on GitHub
+
+## 🔗 API Documentation
+
+### Complete Analysis Endpoint
+
+**POST** `/api/v1/analyze/complete`
+
+Upload a video for complete analysis including classification, metrics, and overlay generation.
+
+**Form Data:**
+- `video` (file, required): Video file to analyze
+- `athlete_name` (string, optional): Athlete name
+- `session_type` (string, optional): Session type (default: "Training")
+- `fps` (int, optional): Frames per second for extraction (default: 10)
+- `generate_overlay` (bool, optional): Generate overlay video (default: true)
+- `run_agent` (bool, optional): Run agent insights (default: true)
+- `technique_label` (string, optional): Skip classification, use this technique
+
+**Response:**
 ```json
 {
-  "status": "healthy",
-  "mediapipe_server": "running",
-  "mongodb": "connected",
-  "system_metrics": {
-    "memory_usage_mb": 45.2,
-    "memory_sys_mb": 128.5,
-    "gc_runs": 12,
-    "active_goroutines": 8
-  },
-  "performance_config": {
-    "max_workers": 4,
-    "chunk_size_kb": 16,
-    "request_timeout": 30
+  "job_id": "job_1234567890",
+  "status": "processing",
+  "check_status": "GET /api/v1/analyze/status/job_1234567890",
+  "eta": {
+    "classification_metrics": "30-40 seconds",
+    "overlay_video": "3-4 minutes",
+    "agent_insights": "60-90 seconds"
   }
 }
 ```
 
-## 🚨 Troubleshooting
+### Status Endpoint
 
-### Common Issues
+**GET** `/api/v1/analyze/status/:job_id`
 
-1. **Python Script Not Found**
-   ```bash
-   # Check Python path
-   which python3
-   
-   # Install dependencies
-   make install-python-deps
-   ```
+Check the status of an analysis job.
 
-2. **MongoDB Connection Failed**
-   ```bash
-   # Check MongoDB status
-   systemctl status mongod
-   
-   # Test connection
-   mongosh mongodb://localhost:27017
-   ```
-
-3. **Video Streaming Timeout**
-   ```bash
-   # Check video size
-   ls -lh video.mp4
-   
-   # Adjust timeout in .env
-   VIDEO_STREAM_TIMEOUT=120
-   ```
-
-### Logs
-
-```bash
-# View server logs
-tail -f logs/server.log
-
-# Debug mode
-export GIN_MODE=debug
-make run
+**Response:**
+```json
+{
+  "job_id": "job_1234567890",
+  "status": "completed",
+  "current_phase": "completed",
+  "total_frames": 146,
+  "classifications": 146,
+  "metrics_count": 146,
+  "overlay_path": "comprehensive_overlays/COMPREHENSIVE_video_session123.mp4"
+}
 ```
 
-## 📚 Development
+---
 
-### Project Structure
+**Status**: Production Ready ✅
 
-```
-gymnastics-go-server/
-├── cmd/server/          # Main application
-├── internal/
-│   ├── config/         # Configuration
-│   ├── handlers/       # HTTP handlers
-│   ├── models/         # Data models
-│   └── services/       # Business logic
-├── pkg/                # Public packages
-├── scripts/            # Python scripts
-└── Makefile           # Build automation
-```
-
-### Adding New Endpoints
-
-1. Create handler in `internal/handlers/`
-2. Add route in `cmd/server/main.go`
-3. Update tests
-4. Update documentation
-
-### Code Quality
-
-```bash
-# Format code
-make fmt
-
-# Lint code
-make lint
-
-# Run tests
-make test
-```
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests
-5. Submit a pull request
-
-## 📄 License
-
-This project is licensed under the MIT License.
-
-## 🆘 Support
-
-For issues and questions:
-- Create an issue on GitHub
-- Check the troubleshooting section
-- Review the logs for error details
-
-
-
-
-
-
-
-
-
-
-
-
+**Last Updated**: December 2025
