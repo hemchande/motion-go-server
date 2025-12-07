@@ -1,0 +1,591 @@
+package services
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"sync"
+	"time"
+)
+
+// VideoAnalysisService handles distributed video analysis
+type VideoAnalysisService struct {
+	classificationService *ClassificationService
+	analyticsServiceURL   string
+	httpClient            *http.Client
+	jobs                  map[string]*VideoAnalysisJob
+	jobsMutex             sync.RWMutex
+}
+
+// VideoAnalysisJob represents an async video analysis job
+type VideoAnalysisJob struct {
+	JobID              string               `json:"job_id"`
+	Status             string               `json:"status"` // "pending", "processing", "completed", "failed"
+	VideoURL           string               `json:"video_url"`
+	CreatedAt          time.Time            `json:"created_at"`
+	CompletedAt        *time.Time           `json:"completed_at,omitempty"`
+	ProcessingTimeMs   int64                `json:"processing_time_ms,omitempty"`
+	Result             *DistributedVideoAnalysisResult `json:"result,omitempty"`
+	Error              string               `json:"error,omitempty"`
+	ClassificationTime int64                `json:"classification_time_ms,omitempty"`
+	AnalyticsTime      int64                `json:"analytics_time_ms,omitempty"`
+}
+
+// DistributedVideoAnalysisResult contains consolidated results
+type DistributedVideoAnalysisResult struct {
+	TotalFrames        int                    `json:"total_frames"`
+	FrameAnalysis      []FrameAnalysis        `json:"frame_analysis"`
+	Summary            AnalysisSummary        `json:"summary"`
+	ClassificationData map[string]interface{} `json:"classification_data,omitempty"`
+	AnalyticsData      map[string]interface{} `json:"analytics_data,omitempty"`
+}
+
+// FrameAnalysis contains per-frame consolidated data
+type FrameAnalysis struct {
+	FrameNumber    int                    `json:"frame_number"`
+	Timestamp      float64                `json:"timestamp"`
+	Action         string                 `json:"action"`
+	ActionClass    int                    `json:"action_class"`
+	Confidence     float64                `json:"confidence"`
+	Metrics        map[string]interface{} `json:"metrics"` // Technique-specific metrics only
+	RiskAssessment *RiskAssessment        `json:"risk_assessment,omitempty"`
+}
+
+// RiskAssessment contains injury risk data
+type RiskAssessment struct {
+	ACLRisk     string   `json:"acl_risk"`
+	RiskScore   float64  `json:"risk_score"`
+	RiskFactors []string `json:"risk_factors"`
+}
+
+// AnalysisSummary contains aggregated statistics
+type AnalysisSummary struct {
+	TotalTechniques    int                `json:"total_techniques"`
+	TechniqueBreakdown map[string]int     `json:"technique_breakdown"`
+	TransitionFrames   int                `json:"transition_frames"`
+	HighRiskFrames     int                `json:"high_risk_frames"`
+	AverageMetrics     map[string]float64 `json:"average_metrics"`
+}
+
+// NewVideoAnalysisService creates a new video analysis service
+func NewVideoAnalysisService(classificationService *ClassificationService, analyticsServiceURL string) *VideoAnalysisService {
+	return &VideoAnalysisService{
+		classificationService: classificationService,
+		analyticsServiceURL:   analyticsServiceURL,
+		httpClient: &http.Client{
+			Timeout: 300 * time.Second, // 5 minutes for analytics
+		},
+		jobs: make(map[string]*VideoAnalysisJob),
+	}
+}
+
+// AnalyzeVideo starts async video analysis (classification + analytics in parallel)
+func (vas *VideoAnalysisService) AnalyzeVideo(videoURL string, fps int, startTime, endTime float64, maxFrames int) (string, error) {
+	// Generate job ID
+	jobID := fmt.Sprintf("analysis_%d", time.Now().UnixNano())
+
+	// Create job
+	job := &VideoAnalysisJob{
+		JobID:     jobID,
+		Status:    "pending",
+		VideoURL:  videoURL,
+		CreatedAt: time.Now(),
+	}
+
+	// Store job
+	vas.jobsMutex.Lock()
+	vas.jobs[jobID] = job
+	vas.jobsMutex.Unlock()
+
+	// Start async processing
+	go vas.processVideoAnalysis(jobID, videoURL, fps, startTime, endTime, maxFrames)
+
+	log.Printf("📊 Video analysis job started: %s", jobID)
+
+	return jobID, nil
+}
+
+// processVideoAnalysis processes video with parallel classification and analytics
+func (vas *VideoAnalysisService) processVideoAnalysis(jobID, videoURL string, fps int, startTime, endTime float64, maxFrames int) {
+	startProcessing := time.Now()
+
+	// Update status
+	vas.updateJobStatus(jobID, "processing")
+
+	// Create context with timeout
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+
+	// Channels for results
+	classificationChan := make(chan *ClassificationResponse, 1)
+	analyticsChan := make(chan *AnalyticsResponse, 1)
+	errorsChan := make(chan error, 2)
+
+	// WaitGroup for goroutines
+	var wg sync.WaitGroup
+
+	// === Async Task 1: Classification ===
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		log.Printf("🎯 [%s] Starting classification task...", jobID)
+
+		classificationStart := time.Now()
+
+		// Call classification service
+		classificationJobID, err := vas.classificationService.ClassifyYouTubeVideo(videoURL, fps, startTime, endTime, maxFrames)
+		if err != nil {
+			errorsChan <- fmt.Errorf("classification failed: %w", err)
+			return
+		}
+
+		// Wait for classification to complete
+		classification, err := vas.waitForClassification(ctx, classificationJobID)
+		if err != nil {
+			errorsChan <- fmt.Errorf("classification wait failed: %w", err)
+			return
+		}
+
+		classificationTime := time.Since(classificationStart).Milliseconds()
+
+		classificationChan <- &ClassificationResponse{
+			Data:   classification,
+			TimeMs: classificationTime,
+		}
+
+		log.Printf("✅ [%s] Classification completed in %dms", jobID, classificationTime)
+	}()
+
+	// === Async Task 2: Analytics ===
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		log.Printf("📊 [%s] Starting analytics task...", jobID)
+
+		analyticsStart := time.Now()
+
+		// Call external analytics service (Railway)
+		analytics, err := vas.callAnalyticsService(ctx, videoURL, fps, startTime, endTime)
+		if err != nil {
+			errorsChan <- fmt.Errorf("analytics failed: %w", err)
+			return
+		}
+
+		analyticsTime := time.Since(analyticsStart).Milliseconds()
+
+		analyticsChan <- &AnalyticsResponse{
+			Data:   analytics,
+			TimeMs: analyticsTime,
+		}
+
+		log.Printf("✅ [%s] Analytics completed in %dms", jobID, analyticsTime)
+	}()
+
+	// Wait for all goroutines
+	go func() {
+		wg.Wait()
+		close(classificationChan)
+		close(analyticsChan)
+		close(errorsChan)
+	}()
+
+	// Collect results
+	var classificationResult *ClassificationResponse
+	var analyticsResult *AnalyticsResponse
+	var processingErrors []error
+
+	// Wait for results or timeout
+	for {
+		select {
+		case classification, ok := <-classificationChan:
+			if ok && classification != nil {
+				classificationResult = classification
+			}
+		case analytics, ok := <-analyticsChan:
+			if ok && analytics != nil {
+				analyticsResult = analytics
+			}
+		case err, ok := <-errorsChan:
+			if ok && err != nil {
+				processingErrors = append(processingErrors, err)
+			}
+		case <-ctx.Done():
+			vas.updateJobError(jobID, "processing timeout")
+			log.Printf("❌ [%s] Processing timeout", jobID)
+			return
+		}
+
+		// Check if we have both results or all channels closed
+		if (classificationResult != nil && analyticsResult != nil) ||
+			(len(processingErrors) > 0 && (classificationChan == nil || analyticsChan == nil)) {
+			break
+		}
+	}
+
+	// Handle errors
+	if len(processingErrors) > 0 {
+		errorMsg := fmt.Sprintf("processing errors: %v", processingErrors)
+		vas.updateJobError(jobID, errorMsg)
+		log.Printf("❌ [%s] %s", jobID, errorMsg)
+		return
+	}
+
+	// Ensure we have both results
+	if classificationResult == nil || analyticsResult == nil {
+		vas.updateJobError(jobID, "missing classification or analytics results")
+		log.Printf("❌ [%s] Missing results", jobID)
+		return
+	}
+
+	// === Consolidate Results ===
+	log.Printf("🔄 [%s] Consolidating results...", jobID)
+
+	result, err := vas.consolidateResults(classificationResult.Data, analyticsResult.Data)
+	if err != nil {
+		vas.updateJobError(jobID, fmt.Sprintf("consolidation failed: %v", err))
+		log.Printf("❌ [%s] Consolidation failed: %v", jobID, err)
+		return
+	}
+
+	// Update job with success
+	processingTime := time.Since(startProcessing).Milliseconds()
+	completedAt := time.Now()
+
+	vas.jobsMutex.Lock()
+	if job, exists := vas.jobs[jobID]; exists {
+		job.Status = "completed"
+		job.Result = result
+		job.CompletedAt = &completedAt
+		job.ProcessingTimeMs = processingTime
+		job.ClassificationTime = classificationResult.TimeMs
+		job.AnalyticsTime = analyticsResult.TimeMs
+	}
+	vas.jobsMutex.Unlock()
+
+	log.Printf("✅ [%s] Video analysis completed in %dms (classification: %dms, analytics: %dms)",
+		jobID, processingTime, classificationResult.TimeMs, analyticsResult.TimeMs)
+}
+
+// ClassificationResponse wraps classification data with timing
+type ClassificationResponse struct {
+	Data   *ClassificationResult
+	TimeMs int64
+}
+
+// AnalyticsResponse wraps analytics data with timing
+type AnalyticsResponse struct {
+	Data   map[string]interface{}
+	TimeMs int64
+}
+
+// waitForClassification polls classification service until complete
+func (vas *VideoAnalysisService) waitForClassification(ctx context.Context, classificationJobID string) (*ClassificationResult, error) {
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, fmt.Errorf("classification timeout")
+		case <-ticker.C:
+			result, err := vas.classificationService.GetJobStatus(classificationJobID)
+			if err != nil {
+				continue // Retry
+			}
+
+			if result.Status == "completed" {
+				return result.Result, nil
+			} else if result.Status == "failed" {
+				return nil, fmt.Errorf("classification failed: %s", result.Error)
+			}
+		}
+	}
+}
+
+// callAnalyticsService calls external Railway analytics service
+func (vas *VideoAnalysisService) callAnalyticsService(ctx context.Context, videoURL string, fps int, startTime, endTime float64) (map[string]interface{}, error) {
+	// Prepare request to Railway service
+	payload := map[string]interface{}{
+		"video_url":  videoURL,
+		"fps":        fps,
+		"start_time": startTime,
+		"end_time":   endTime,
+	}
+
+	payloadBytes, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal analytics request: %w", err)
+	}
+
+	// Create request
+	req, err := http.NewRequestWithContext(ctx, "POST", vas.analyticsServiceURL+"/analyze", bytes.NewBuffer(payloadBytes))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create analytics request: %w", err)
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+
+	// Send request
+	resp, err := vas.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("analytics request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	// Read response
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read analytics response: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("analytics service error: %s (status: %d)", string(body), resp.StatusCode)
+	}
+
+	// Parse response
+	var analyticsData map[string]interface{}
+	if err := json.Unmarshal(body, &analyticsData); err != nil {
+		return nil, fmt.Errorf("failed to parse analytics response: %w", err)
+	}
+
+	return analyticsData, nil
+}
+
+// consolidateResults merges classification and analytics based on technique-specific metrics
+func (vas *VideoAnalysisService) consolidateResults(classification *ClassificationResult, analytics map[string]interface{}) (*DistributedVideoAnalysisResult, error) {
+	// Extract frame-level data
+	frameAnalyses := []FrameAnalysis{}
+	techniqueBreakdown := make(map[string]int)
+	transitionFrames := 0
+	highRiskFrames := 0
+
+	// Get analytics frames
+	analyticsFrames, _ := analytics["frames"].([]interface{})
+
+	// Build frame index for analytics
+	analyticsIndex := make(map[int]map[string]interface{})
+	for _, frameData := range analyticsFrames {
+		frame, ok := frameData.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		frameNum, ok := frame["frame_number"].(float64)
+		if ok {
+			analyticsIndex[int(frameNum)] = frame
+		}
+	}
+
+	// Process each classified frame
+	frameIdx := 0
+	for _, batch := range classification.BatchResults {
+		for _, classif := range batch.Classifications {
+			// Get analytics for this frame
+			analyticsFrame := analyticsIndex[frameIdx]
+
+			// Determine relevant metrics based on technique
+			relevantMetrics := vas.filterMetricsByTechnique(classif.Action, analyticsFrame)
+
+			// Risk assessment
+			var riskAssessment *RiskAssessment
+			if risk, exists := analyticsFrame["acl_risk"]; exists {
+				riskScore, _ := analyticsFrame["acl_risk_score"].(float64)
+				riskFactors, _ := analyticsFrame["risk_factors"].([]interface{})
+
+				factors := []string{}
+				for _, f := range riskFactors {
+					if factor, ok := f.(string); ok {
+						factors = append(factors, factor)
+					}
+				}
+
+				riskStr, _ := risk.(string)
+				riskAssessment = &RiskAssessment{
+					ACLRisk:     riskStr,
+					RiskScore:   riskScore,
+					RiskFactors: factors,
+				}
+
+				if riskStr == "HIGH" {
+					highRiskFrames++
+				}
+			}
+
+			// Create frame analysis
+			frameAnalysis := FrameAnalysis{
+				FrameNumber:    frameIdx,
+				Timestamp:      float64(frameIdx) / 30.0, // Assuming 30fps
+				Action:         classif.Action,
+				ActionClass:    classif.ClassID,
+				Confidence:     classif.Confidence,
+				Metrics:        relevantMetrics,
+				RiskAssessment: riskAssessment,
+			}
+
+			frameAnalyses = append(frameAnalyses, frameAnalysis)
+
+			// Update statistics
+			if classif.Action == "transition" {
+				transitionFrames++
+			} else {
+				techniqueBreakdown[classif.Action]++
+			}
+
+			frameIdx++
+		}
+	}
+
+	// Calculate average metrics
+	averageMetrics := vas.calculateAverageMetrics(frameAnalyses)
+
+	// Build summary
+	summary := AnalysisSummary{
+		TotalTechniques:    len(techniqueBreakdown),
+		TechniqueBreakdown: techniqueBreakdown,
+		TransitionFrames:   transitionFrames,
+		HighRiskFrames:     highRiskFrames,
+		AverageMetrics:     averageMetrics,
+	}
+
+	// Build result
+	result := &DistributedVideoAnalysisResult{
+		TotalFrames:   len(frameAnalyses),
+		FrameAnalysis: frameAnalyses,
+		Summary:       summary,
+	}
+
+	return result, nil
+}
+
+// filterMetricsByTechnique returns only relevant metrics for the detected technique
+func (vas *VideoAnalysisService) filterMetricsByTechnique(action string, analyticsFrame map[string]interface{}) map[string]interface{} {
+	if analyticsFrame == nil || action == "transition" {
+		return make(map[string]interface{})
+	}
+
+	relevantMetrics := make(map[string]interface{})
+
+	// Determine technique type
+	isLeapJump := contains(action, []string{"leap", "jump", "split", "sissone"})
+	isTumbling := contains(action, []string{"salto", "flip", "handspring", "aerial", "tumbling"})
+	isTurn := contains(action, []string{"turn", "pirouette"})
+	isLanding := contains(action, []string{"landing", "dismount"})
+
+	// Filter metrics based on technique
+	if isLeapJump {
+		copyMetric(analyticsFrame, relevantMetrics, "split_angle")
+		copyMetric(analyticsFrame, relevantMetrics, "leg_height")
+		copyMetric(analyticsFrame, relevantMetrics, "body_lean")
+		copyMetric(analyticsFrame, relevantMetrics, "elevation")
+	}
+
+	if isTumbling {
+		copyMetric(analyticsFrame, relevantMetrics, "elevation")
+		copyMetric(analyticsFrame, relevantMetrics, "rotation_angle")
+		copyMetric(analyticsFrame, relevantMetrics, "flight_time")
+		copyMetric(analyticsFrame, relevantMetrics, "knee_bend")
+		copyMetric(analyticsFrame, relevantMetrics, "acl_risk")
+	}
+
+	if isTurn {
+		copyMetric(analyticsFrame, relevantMetrics, "body_lean")
+		copyMetric(analyticsFrame, relevantMetrics, "rotation_angle")
+		copyMetric(analyticsFrame, relevantMetrics, "balance_score")
+	}
+
+	if isLanding || isTumbling {
+		copyMetric(analyticsFrame, relevantMetrics, "knee_bend")
+		copyMetric(analyticsFrame, relevantMetrics, "ankle_angle")
+		copyMetric(analyticsFrame, relevantMetrics, "acl_risk")
+		copyMetric(analyticsFrame, relevantMetrics, "landing_stability")
+	}
+
+	return relevantMetrics
+}
+
+// Helper functions
+func contains(str string, keywords []string) bool {
+	for _, keyword := range keywords {
+		if len(str) > 0 && len(keyword) > 0 &&
+			(str == keyword || findSubstring(str, keyword)) {
+			return true
+		}
+	}
+	return false
+}
+
+func findSubstring(str, substr string) bool {
+	for i := 0; i <= len(str)-len(substr); i++ {
+		if str[i:i+len(substr)] == substr {
+			return true
+		}
+	}
+	return false
+}
+
+func copyMetric(source, dest map[string]interface{}, key string) {
+	if val, exists := source[key]; exists {
+		dest[key] = val
+	}
+}
+
+func (vas *VideoAnalysisService) calculateAverageMetrics(frames []FrameAnalysis) map[string]float64 {
+	sums := make(map[string]float64)
+	counts := make(map[string]int)
+
+	for _, frame := range frames {
+		for key, val := range frame.Metrics {
+			if floatVal, ok := val.(float64); ok {
+				sums[key] += floatVal
+				counts[key]++
+			}
+		}
+	}
+
+	averages := make(map[string]float64)
+	for key, sum := range sums {
+		if count := counts[key]; count > 0 {
+			averages[key] = sum / float64(count)
+		}
+	}
+
+	return averages
+}
+
+// GetJobStatus returns the status of a video analysis job
+func (vas *VideoAnalysisService) GetJobStatus(jobID string) (*VideoAnalysisJob, error) {
+	vas.jobsMutex.RLock()
+	defer vas.jobsMutex.RUnlock()
+
+	job, exists := vas.jobs[jobID]
+	if !exists {
+		return nil, fmt.Errorf("job not found: %s", jobID)
+	}
+
+	return job, nil
+}
+
+// Helper methods
+func (vas *VideoAnalysisService) updateJobStatus(jobID, status string) {
+	vas.jobsMutex.Lock()
+	defer vas.jobsMutex.Unlock()
+
+	if job, exists := vas.jobs[jobID]; exists {
+		job.Status = status
+	}
+}
+
+func (vas *VideoAnalysisService) updateJobError(jobID, errorMsg string) {
+	vas.jobsMutex.Lock()
+	defer vas.jobsMutex.Unlock()
+
+	if job, exists := vas.jobs[jobID]; exists {
+		job.Status = "failed"
+		job.Error = errorMsg
+		completedAt := time.Now()
+		job.CompletedAt = &completedAt
+	}
+}

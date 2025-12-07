@@ -1,0 +1,79 @@
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+.env.docker
+*.env
+production.env
+cloudflare-stream.env
+secrets.yaml
+secrets.yml
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+bin/
+server
+main
+
+# Build artifacts
+*.a
+*.o
+/go.sum.bak
+
+# Logs
+*.log
+server*.log
+go_server.log
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Test outputs and videos
+pipeline_test_output/
+comprehensive_overlays/*.mp4
+local_analysis_*/
+*.mp4
+*.avi
+*.mov
+test_output/
+
+# MongoDB
+*.bson
+*.json.bak
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+tmp/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Docker
+docker-compose.override.yml
+

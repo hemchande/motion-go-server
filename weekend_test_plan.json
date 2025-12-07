@@ -1,0 +1,60 @@
+{
+  "priority_1": [
+    {
+      "class_id": 26,
+      "name": "Aerial Walkover Forward",
+      "youtube_id": "TRhv_dblwTc",
+      "timestamp": "0:10",
+      "confidence": 0.8
+    },
+    {
+      "class_id": 64,
+      "name": "Free Aerial Walkover Forward",
+      "youtube_id": "-s9oIkWY8Rg",
+      "timestamp": "0:15",
+      "confidence": 0.9
+    }
+  ],
+  "priority_2": [
+    {
+      "class_id": 62,
+      "name": "Free Aerial Cartwheel",
+      "youtube_id": "dQw4w9WgXcQ",
+      "timestamp": "0:20",
+      "confidence": 0.7
+    }
+  ],
+  "priority_3": [],
+  "missing_videos": [
+    25,
+    30,
+    28,
+    32,
+    38,
+    6,
+    11,
+    17,
+    24,
+    60,
+    57,
+    66,
+    48,
+    53,
+    69,
+    72,
+    68,
+    79,
+    82,
+    77,
+    83,
+    87,
+    89,
+    91,
+    96,
+    97,
+    94,
+    0,
+    4,
+    5
+  ]
+}

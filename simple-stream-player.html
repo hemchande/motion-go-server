@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloudflare Stream Video</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        
+        .videos-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .video-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .video-item h3 {
+            margin-top: 0;
+            color: #495057;
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-top: 56.25%; /* 16:9 aspect ratio */
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 15px;
+        }
+        
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        
+        .info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .info h3 {
+            margin-top: 0;
+            color: #495057;
+        }
+        
+        .info p {
+            margin: 5px 0;
+            color: #6c757d;
+        }
+        
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+            text-decoration: none;
+            display: inline-block;
+        }
+        
+        .btn:hover {
+            background: #0056b3;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+        }
+        
+        .btn-secondary:hover {
+            background: #545b62;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌊 Cloudflare Stream Video Player</h1>
+        
+        <div class="videos-container">
+            <div class="video-item">
+                <h3>Video 1</h3>
+                <div class="video-wrapper">
+                    <iframe
+                        src="https://customer-cxebs7nmdazhytrk.cloudflarestream.com/aa4b9efecfa75bf95475a6c0cd3be8a2/iframe?poster=https%3A%2F%2Fcustomer-cxebs7nmdazhytrk.cloudflarestream.com%2Faa4b9efecfa75bf95475a6c0cd3be8a2%2Fthumbnails%2Fthumbnail.jpg%3Ftime%3D%26height%3D600"
+                        loading="lazy"
+                        allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
+                        allowfullscreen="true"
+                        title="Cloudflare Stream Video 1"
+                    ></iframe>
+                </div>
+                <p><strong>ID:</strong> aa4b9efecfa75bf95475a6c0cd3be8a2</p>
+                <button class="btn" onclick="loadVideoInfo('aa4b9efecfa75bf95475a6c0cd3be8a2', 'video1-results')">Get Info</button>
+            </div>
+            
+            <div class="video-item">
+                <h3>Video 2</h3>
+                <div class="video-wrapper">
+                    <iframe
+                        src="https://customer-cxebs7nmdazhytrk.cloudflarestream.com/af8599af144c06286176ada093c93f6d/iframe?poster=https%3A%2F%2Fcustomer-cxebs7nmdazhytrk.cloudflarestream.com%2Faf8599af144c06286176ada093c93f6d%2Fthumbnails%2Fthumbnail.jpg%3Ftime%3D%26height%3D600"
+                        loading="lazy"
+                        allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
+                        allowfullscreen="true"
+                        title="Cloudflare Stream Video 2"
+                    ></iframe>
+                </div>
+                <p><strong>ID:</strong> af8599af144c06286176ada093c93f6d</p>
+                <button class="btn" onclick="loadVideoInfo('af8599af144c06286176ada093c93f6d', 'video2-results')">Get Info</button>
+            </div>
+        </div>
+        
+        <div class="info">
+            <h3>📊 Video Information</h3>
+            <p><strong>Video ID:</strong> aa4b9efecfa75bf95475a6c0cd3be8a2</p>
+            <p><strong>Platform:</strong> Cloudflare Stream</p>
+            <p><strong>CDN:</strong> 200+ global locations</p>
+            <p><strong>Performance:</strong> &lt;1 second load time</p>
+        </div>
+        
+        <div style="text-align: center;">
+            <button class="btn" onclick="loadVideoInfo()">📋 Get Video Info</button>
+            <button class="btn btn-secondary" onclick="testAPI()">🧪 Test API</button>
+            <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" class="btn btn-secondary">🔑 API Keys</a>
+        </div>
+        
+        <div id="video1-results" style="margin-top: 20px;"></div>
+        <div id="video2-results" style="margin-top: 20px;"></div>
+    </div>
+
+    <script>
+        const videoId = 'aa4b9efecfa75bf95475a6c0cd3be8a2';
+        
+        async function loadVideoInfo(videoId, targetElementId) {
+            const results = document.getElementById(targetElementId);
+            results.innerHTML = '<p>Loading video information...</p>';
+            
+            try {
+                const response = await fetch(`http://localhost:5004/api/v1/stream/video/${videoId}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const video = data.video;
+                    results.innerHTML = `
+                        <div class="info">
+                            <h3>📊 Live Video Data</h3>
+                            <p><strong>Size:</strong> ${(video.size / 1024 / 1024).toFixed(2)} MB</p>
+                            <p><strong>Duration:</strong> ${video.duration ? video.duration.toFixed(1) + 's' : 'Unknown'}</p>
+                            <p><strong>Ready:</strong> ${video.ready_to_stream ? '✅ Yes' : '⏳ Processing'}</p>
+                            <p><strong>Created:</strong> ${new Date(video.created).toLocaleDateString()}</p>
+                            <p><strong>Stream URL:</strong> <a href="${video.stream_url}" target="_blank">Open Stream</a></p>
+                        </div>
+                    `;
+                } else {
+                    results.innerHTML = `<p style="color: red;">Error: ${data.error}</p>`;
+                }
+            } catch (error) {
+                results.innerHTML = `<p style="color: red;">Error: ${error.message}</p>`;
+            }
+        }
+        
+        async function testAPI() {
+            const results = document.getElementById('video1-results');
+            results.innerHTML = '<p>Testing API connection...</p>';
+            
+            try {
+                const response = await fetch('http://localhost:5004/api/v1/stream/videos');
+                const data = await response.json();
+                
+                if (data.success) {
+                    results.innerHTML = `
+                        <div class="info">
+                            <h3>🧪 API Test Results</h3>
+                            <p><strong>Status:</strong> ✅ Connected</p>
+                            <p><strong>Total Videos:</strong> ${data.count}</p>
+                            <p><strong>Server:</strong> ${response.ok ? '✅ Healthy' : '❌ Error'}</p>
+                        </div>
+                    `;
+                } else {
+                    results.innerHTML = `<p style="color: red;">API Error: ${data.error}</p>`;
+                }
+            } catch (error) {
+                results.innerHTML = `<p style="color: red;">Connection Error: ${error.message}</p>`;
+            }
+        }
+        
+        // Log when page loads
+        console.log('🌊 Cloudflare Stream Player loaded');
+        console.log('Video ID:', videoId);
+    </script>
+</body>
+</html>

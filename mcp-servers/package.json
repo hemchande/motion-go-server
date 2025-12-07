@@ -1,0 +1,21 @@
+{
+  "name": "gymnastics-mcp-servers",
+  "version": "1.0.0",
+  "description": "MCP servers for gymnastics analytics agent system",
+  "type": "module",
+  "scripts": {
+    "start:mongodb": "node mongodb-server.js",
+    "start:api": "node api-server.js",
+    "start:rulebook": "node rulebook-server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^0.5.0",
+    "mongodb": "^6.0.0",
+    "node-fetch": "^3.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0"
+  }
+}
+
+

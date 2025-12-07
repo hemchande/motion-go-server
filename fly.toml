@@ -1,0 +1,56 @@
+# fly.toml app configuration file generated for gymnastics-server on 2025-10-20T12:10:37-05:00
+#
+# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
+#
+
+app = 'gymnastics-server'
+primary_region = 'iad'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[env]
+  GIN_MODE = 'release'
+  PORT = '8080'
+  SERVER_HOST = '0.0.0.0'
+  SERVER_MODE = 'release'
+  VIDEO_PROCESSING_DIR = '/app/video_cache'
+  VIDEO_OUTPUT_DIR = '/app/video_cache'
+  VIDEO_ANALYTICS_DIR = '/app/analytics'
+  VIDEO_TEMP_DIR = '/tmp'
+  VIDEO_CHUNK_SIZE = '16384'
+  VIDEO_MAX_VIDEO_SIZE = '10737418240'
+  VIDEO_STREAM_TIMEOUT = '120'
+  VIDEO_LARGE_FILE_THRESHOLD = '10485760'
+  VIDEO_CHUNK_SIZE_MB = '1048576'
+  PYTHON_INTERPRETER = 'python3'
+  PYTHON_SCRIPTS_DIR = './scripts'
+  PYTHON_TIMEOUT = '300'
+  MAX_WORKERS = '4'
+  REQUEST_TIMEOUT = '30'
+  MEDIAPIPE_SERVER_URL = 'https://extraordinary-gentleness-production.up.railway.app'
+  ANALYTICS_SERVICE_URL = 'https://extraordinary-gentleness-production.up.railway.app'
+
+[[mounts]]
+  source = 'data'
+  destination = '/app/video_cache'
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+  [[http_service.checks]]
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '10s'
+    method = 'GET'
+    path = '/health'
+
+[[vm]]
+  cpu_kind = 'shared'
+  cpus = 2
+  memory_mb = 2048

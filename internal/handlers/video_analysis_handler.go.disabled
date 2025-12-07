@@ -1,0 +1,127 @@
+package handlers
+
+import (
+	"log"
+	"net/http"
+
+	"gymnastics-go-server/internal/services"
+
+	"github.com/gin-gonic/gin"
+)
+
+// VideoAnalysisHandler handles video analysis HTTP requests
+type VideoAnalysisHandler struct {
+	analysisService *services.VideoAnalysisService
+}
+
+// NewVideoAnalysisHandler creates a new video analysis handler
+func NewVideoAnalysisHandler(analysisService *services.VideoAnalysisService) *VideoAnalysisHandler {
+	return &VideoAnalysisHandler{
+		analysisService: analysisService,
+	}
+}
+
+// AnalyzeVideoRequest represents the request payload
+type AnalyzeVideoRequest struct {
+	URL       string  `json:"url"`
+	FPS       int     `json:"fps"`
+	StartTime float64 `json:"start_time"`
+	EndTime   float64 `json:"end_time"`
+	MaxFrames int     `json:"max_frames"`
+}
+
+// AnalyzeVideoResponse represents the initial response
+type AnalyzeVideoResponse struct {
+	JobID     string `json:"job_id"`
+	Status    string `json:"status"`
+	Message   string `json:"message"`
+	StatusURL string `json:"status_url"`
+}
+
+// RegisterRoutes registers video analysis routes
+func (h *VideoAnalysisHandler) RegisterRoutes(api *gin.RouterGroup) {
+	log.Println("📊 Registering Video Analysis routes...")
+
+	// Main endpoint: Async video analysis
+	api.POST("/analyzeVideo", h.AnalyzeVideo)
+
+	// Status endpoint: Check job status
+	api.GET("/analyzeVideo/job/:jobId", h.GetJobStatus)
+
+	// Legacy endpoint for backward compatibility
+	api.POST("/analyze-video", h.AnalyzeVideo)
+
+	log.Println("✅ Video Analysis routes registered")
+}
+
+// AnalyzeVideo handles POST /api/v1/analyzeVideo
+// Starts async video analysis (classification + analytics in parallel)
+func (h *VideoAnalysisHandler) AnalyzeVideo(c *gin.Context) {
+	// Parse request
+	var req AnalyzeVideoRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		log.Printf("❌ Failed to parse request: %v", err)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+
+	// Validate request
+	if req.URL == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "url is required"})
+		return
+	}
+
+	// Set defaults
+	if req.FPS == 0 {
+		req.FPS = 10
+	}
+	if req.MaxFrames == 0 {
+		req.MaxFrames = 300
+	}
+
+	log.Printf("🎬 Starting video analysis for: %s (fps: %d, range: %.1f-%.1fs)",
+		req.URL, req.FPS, req.StartTime, req.EndTime)
+
+	// Start async analysis
+	jobID, err := h.analysisService.AnalyzeVideo(req.URL, req.FPS, req.StartTime, req.EndTime, req.MaxFrames)
+	if err != nil {
+		log.Printf("❌ Failed to start analysis: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to start analysis"})
+		return
+	}
+
+	// Return job info
+	response := AnalyzeVideoResponse{
+		JobID:     jobID,
+		Status:    "pending",
+		Message:   "Video analysis started. Classification and analytics running in parallel.",
+		StatusURL: "/api/v1/analyzeVideo/job/" + jobID,
+	}
+
+	c.JSON(http.StatusAccepted, response)
+
+	log.Printf("✅ Video analysis job created: %s", jobID)
+}
+
+// GetJobStatus handles GET /api/v1/analyzeVideo/job/{jobId}
+// Returns the current status and results of a video analysis job
+func (h *VideoAnalysisHandler) GetJobStatus(c *gin.Context) {
+	// Get job ID from URL
+	jobID := c.Param("jobId")
+
+	if jobID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "job ID is required"})
+		return
+	}
+
+	// Get job status
+	job, err := h.analysisService.GetJobStatus(jobID)
+	if err != nil {
+		log.Printf("❌ Job not found: %s", jobID)
+		c.JSON(http.StatusNotFound, gin.H{"error": "job not found"})
+		return
+	}
+
+	// Return job status
+	c.JSON(http.StatusOK, job)
+}

@@ -1,0 +1,127 @@
+{
+  "agent_functions": [
+    {
+      "name": "analyze_session_data",
+      "description": "Analyze pre-calculated gymnastics session data containing classifications and metrics across time. Processes an array of sessions to identify patterns, progress, and areas for improvement.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "description": "Array of gymnastics sessions with pre-calculated classifications and metrics",
+            "items": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string",
+                  "description": "Unique identifier for the session"
+                },
+                "session_date": {
+                  "type": "string",
+                  "description": "Date of the session (ISO 8601 format)"
+                },
+                "athlete_name": {
+                  "type": "string",
+                  "description": "Name of the athlete"
+                },
+                "event": {
+                  "type": "string",
+                  "enum": ["vault", "floor", "beam", "bars"],
+                  "description": "Gymnastics event (apparatus)"
+                },
+                "techniques": {
+                  "type": "array",
+                  "description": "Array of techniques performed in this session",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "technique_name": {
+                        "type": "string",
+                        "description": "Name of the technique (e.g., bb_split_leap_forward)"
+                      },
+                      "class_id": {
+                        "type": "integer",
+                        "description": "Class ID of the technique"
+                      },
+                      "execution_time": {
+                        "type": "string",
+                        "description": "Time in session when technique was performed (HH:MM:SS)"
+                      },
+                      "frame_range": {
+                        "type": "object",
+                        "properties": {
+                          "start_frame": {"type": "integer"},
+                          "end_frame": {"type": "integer"}
+                        }
+                      },
+                      "confidence": {
+                        "type": "number",
+                        "description": "Classification confidence score (0-1)"
+                      },
+                      "metrics": {
+                        "type": "object",
+                        "description": "Calculated metrics for this technique",
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "value": {"type": "number"},
+                            "average": {"type": "number"},
+                            "fig_standard": {
+                              "type": "object",
+                              "properties": {
+                                "min": {"type": "number"},
+                                "ideal": {"type": "number"},
+                                "max": {"type": "number"}
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "required": ["technique_name", "class_id", "metrics"]
+                  }
+                },
+                "session_metadata": {
+                  "type": "object",
+                  "properties": {
+                    "duration_minutes": {"type": "number"},
+                    "total_techniques": {"type": "integer"},
+                    "coach_notes": {"type": "string"},
+                    "video_path": {"type": "string"}
+                  }
+                }
+              },
+              "required": ["session_id", "session_date", "athlete_name", "event", "techniques"]
+            }
+          },
+          "analysis_focus": {
+            "type": "string",
+            "enum": ["progress_tracking", "technique_improvement", "performance_analysis", "injury_prevention", "all"],
+            "description": "Focus area for analysis (default: all)",
+            "default": "all"
+          },
+          "time_range_days": {
+            "type": "integer",
+            "description": "Number of days to analyze for progress tracking (default: 30)",
+            "default": 30
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "sessions"
+        ]
+      }
+    }
+  ],
+  "metadata": {
+    "version": "2.0",
+    "created": "2025-01-20",
+    "updated": "2025-01-20",
+    "description": "Function definitions for gymnastics session analysis agentic pipeline",
+    "pipeline_type": "session_based",
+    "agent_count": 4,
+    "total_functions": 5,
+    "note": "Updated to work with pre-calculated session data instead of real-time classification and metrics calculation"
+  }
+}

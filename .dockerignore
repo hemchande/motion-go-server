@@ -1,0 +1,44 @@
+# Git
+.git
+.gitignore
+
+# Build artifacts
+*.log
+server
+bin/
+
+# Test files
+*_test.go
+test_*
+
+# Documentation
+*.md
+!README.md
+
+# IDE
+.vscode
+.idea
+
+# Local data
+comprehensive_overlays/
+pipeline_test_output/
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.MOV
+*.MP4
+*.png
+*.jpg
+*.jpeg
+*.gif
+video_cache/
+analytics/
+temp/
+tmp/
+
+# Binary files
+*.bin
+server
+main
+gymnastics-server

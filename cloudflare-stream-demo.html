@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloudflare Stream Video Player</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .video-section {
+            padding: 40px;
+        }
+
+        .videos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .video-item {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .video-container {
+            position: relative;
+            padding-top: 56.25%; /* 16:9 aspect ratio */
+            background: #000;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            margin-bottom: 15px;
+        }
+
+        .video-meta {
+            text-align: center;
+            padding: 10px;
+        }
+
+        .video-meta p {
+            margin: 5px 0;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 0.9rem;
+            margin-top: 10px;
+        }
+
+        .video-info-section {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .video-info-section.show {
+            display: block;
+        }
+
+        .video-container iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        .video-info {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+        }
+
+        .video-info h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .info-item {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .info-item strong {
+            color: #667eea;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 5px 15px rgba(240, 147, 251, 0.4);
+        }
+
+        .api-section {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+        }
+
+        .api-section h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+
+        .code-block {
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 10px;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 0.9rem;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+
+        .code-block .comment {
+            color: #68d391;
+        }
+
+        .code-block .string {
+            color: #fbb6ce;
+        }
+
+        .code-block .keyword {
+            color: #90cdf4;
+        }
+
+        .footer {
+            background: #2d3748;
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .footer p {
+            margin-bottom: 10px;
+        }
+
+        .footer a {
+            color: #90cdf4;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 200px;
+            font-size: 1.2rem;
+            color: #666;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .video-section {
+                padding: 20px;
+            }
+            
+            .videos-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .video-item {
+                padding: 15px;
+            }
+            
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .btn {
+                width: 100%;
+                max-width: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌊 Cloudflare Stream Player</h1>
+            <p>High-performance video streaming with global CDN</p>
+        </div>
+
+        <div class="video-section">
+            <h2 style="text-align: center; color: #333; margin-bottom: 30px;">🎬 Multiple Video Player</h2>
+            
+            <div class="videos-grid">
+                <div class="video-item">
+                    <h3 style="text-align: center; color: #667eea; margin-bottom: 15px;">Video 1</h3>
+                    <div class="video-container">
+                        <iframe
+                            src="https://customer-cxebs7nmdazhytrk.cloudflarestream.com/aa4b9efecfa75bf95475a6c0cd3be8a2/iframe?poster=https%3A%2F%2Fcustomer-cxebs7nmdazhytrk.cloudflarestream.com%2Faa4b9efecfa75bf95475a6c0cd3be8a2%2Fthumbnails%2Fthumbnail.jpg%3Ftime%3D%26height%3D600"
+                            loading="lazy"
+                            allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
+                            allowfullscreen="true"
+                            title="Cloudflare Stream Video 1"
+                        ></iframe>
+                    </div>
+                    <div class="video-meta">
+                        <p><strong>ID:</strong> aa4b9efecfa75bf95475a6c0cd3be8a2</p>
+                        <button class="btn btn-small" onclick="loadVideoInfo('aa4b9efecfa75bf95475a6c0cd3be8a2', 'video1-info')">Get Info</button>
+                    </div>
+                </div>
+                
+                <div class="video-item">
+                    <h3 style="text-align: center; color: #f5576c; margin-bottom: 15px;">Video 2</h3>
+                    <div class="video-container">
+                        <iframe
+                            src="https://customer-cxebs7nmdazhytrk.cloudflarestream.com/af8599af144c06286176ada093c93f6d/iframe?poster=https%3A%2F%2Fcustomer-cxebs7nmdazhytrk.cloudflarestream.com%2Faf8599af144c06286176ada093c93f6d%2Fthumbnails%2Fthumbnail.jpg%3Ftime%3D%26height%3D600"
+                            loading="lazy"
+                            allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
+                            allowfullscreen="true"
+                            title="Cloudflare Stream Video 2"
+                        ></iframe>
+                    </div>
+                    <div class="video-meta">
+                        <p><strong>ID:</strong> af8599af144c06286176ada093c93f6d</p>
+                        <button class="btn btn-small" onclick="loadVideoInfo('af8599af144c06286176ada093c93f6d', 'video2-info')">Get Info</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="video1-info" class="video-info-section"></div>
+            <div id="video2-info" class="video-info-section"></div>
+
+            <div class="video-info">
+                <h3>📊 Video Information</h3>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <strong>Video ID</strong>
+                        aa4b9efecfa75bf95475a6c0cd3be8a2
+                    </div>
+                    <div class="info-item">
+                        <strong>Platform</strong>
+                        Cloudflare Stream
+                    </div>
+                    <div class="info-item">
+                        <strong>CDN Locations</strong>
+                        200+ worldwide
+                    </div>
+                    <div class="info-item">
+                        <strong>Load Time</strong>
+                        &lt;1 second
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn" onclick="loadVideoInfo()">📋 Get Video Info</button>
+                <button class="btn btn-secondary" onclick="testStreamAPI()">🧪 Test Stream API</button>
+                <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" class="btn">🔑 Manage API Keys</a>
+                <a href="https://developers.cloudflare.com/stream/" target="_blank" class="btn">📚 Documentation</a>
+            </div>
+
+            <div class="api-section">
+                <h3>🔧 API Integration</h3>
+                <p>Use these endpoints to interact with your Cloudflare Stream videos:</p>
+                
+                <div class="code-block">
+<span class="comment">// Upload video to Cloudflare Stream</span>
+<span class="keyword">curl</span> -X POST http://localhost:5004/api/v1/stream/upload \
+  -F <span class="string">"video=@your-video.mp4"</span> \
+  -F <span class="string">"athlete_name=John Doe"</span> \
+  -F <span class="string">"event=Floor Exercise"</span>
+                </div>
+
+                <div class="code-block">
+<span class="comment">// List all videos</span>
+<span class="keyword">curl</span> http://localhost:5004/api/v1/stream/videos
+                </div>
+
+                <div class="code-block">
+<span class="comment">// Get specific video info</span>
+<span class="keyword">curl</span> http://localhost:5004/api/v1/stream/video/aa4b9efecfa75bf95475a6c0cd3be8a2
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>🚀 Powered by <strong>Cloudflare Stream</strong> & <strong>Go Server</strong></p>
+            <p>Global CDN • Lightning Fast • Unlimited Storage</p>
+            <p>
+                <a href="https://cloudflare.com" target="_blank">Cloudflare</a> • 
+                <a href="https://developers.cloudflare.com/stream/" target="_blank">Stream API</a> • 
+                <a href="https://github.com" target="_blank">GitHub</a>
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Video information
+        const videos = {
+            'aa4b9efecfa75bf95475a6c0cd3be8a2': {
+                streamUrl: 'https://customer-cxebs7nmdazhytrk.cloudflarestream.com/aa4b9efecfa75bf95475a6c0cd3be8a2/manifest/video.m3u8',
+                thumbnailUrl: 'https://customer-cxebs7nmdazhytrk.cloudflarestream.com/aa4b9efecfa75bf95475a6c0cd3be8a2/thumbnails/thumbnail.jpg',
+                name: 'Video 1'
+            },
+            'af8599af144c06286176ada093c93f6d': {
+                streamUrl: 'https://customer-cxebs7nmdazhytrk.cloudflarestream.com/af8599af144c06286176ada093c93f6d/manifest/video.m3u8',
+                thumbnailUrl: 'https://customer-cxebs7nmdazhytrk.cloudflarestream.com/af8599af144c06286176ada093c93f6d/thumbnails/thumbnail.jpg',
+                name: 'Video 2'
+            }
+        };
+
+        // Load video information from your Go server
+        async function loadVideoInfo(videoId, targetElementId) {
+            const targetElement = document.getElementById(targetElementId);
+            targetElement.innerHTML = '<div class="loading"><div class="spinner"></div>Loading video information...</div>';
+            targetElement.classList.add('show');
+
+            try {
+                const response = await fetch(`http://localhost:5004/api/v1/stream/video/${videoId}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const videoInfo = data.video;
+                    const videoData = videos[videoId];
+                    const infoHtml = `
+                        <h3>📊 ${videoData.name} - Live Data</h3>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <strong>Video ID</strong>
+                                ${videoInfo.id}
+                            </div>
+                            <div class="info-item">
+                                <strong>Size</strong>
+                                ${(videoInfo.size / 1024 / 1024).toFixed(2)} MB
+                            </div>
+                            <div class="info-item">
+                                <strong>Duration</strong>
+                                ${videoInfo.duration ? videoInfo.duration.toFixed(1) + 's' : 'Unknown'}
+                            </div>
+                            <div class="info-item">
+                                <strong>Ready to Stream</strong>
+                                ${videoInfo.ready_to_stream ? '✅ Yes' : '⏳ Processing'}
+                            </div>
+                            <div class="info-item">
+                                <strong>Created</strong>
+                                ${new Date(videoInfo.created).toLocaleDateString()}
+                            </div>
+                            <div class="info-item">
+                                <strong>Stream URL</strong>
+                                <a href="${videoInfo.stream_url}" target="_blank" style="color: #667eea; word-break: break-all;">Open Stream</a>
+                            </div>
+                        </div>
+                    `;
+                    
+                    targetElement.innerHTML = infoHtml;
+                } else {
+                    throw new Error(data.error || 'Failed to load video info');
+                }
+            } catch (error) {
+                targetElement.innerHTML = `❌ Error: ${error.message}`;
+                console.error('Error loading video info:', error);
+            }
+        }
+
+        // Test Stream API
+        async function testStreamAPI() {
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'loading';
+            loadingDiv.innerHTML = '<div class="spinner"></div>Testing Stream API...';
+            
+            const apiSection = document.querySelector('.api-section');
+            apiSection.appendChild(loadingDiv);
+
+            try {
+                // Test listing videos
+                const response = await fetch('http://localhost:5004/api/v1/stream/videos');
+                const data = await response.json();
+                
+                loadingDiv.remove();
+                
+                if (data.success) {
+                    const testResults = `
+                        <div class="video-info">
+                            <h3>🧪 API Test Results</h3>
+                            <div class="info-grid">
+                                <div class="info-item">
+                                    <strong>API Status</strong>
+                                    ✅ Connected
+                                </div>
+                                <div class="info-item">
+                                    <strong>Total Videos</strong>
+                                    ${data.count}
+                                </div>
+                                <div class="info-item">
+                                    <strong>Response Time</strong>
+                                    ${response.headers.get('x-response-time') || 'Fast'}
+                                </div>
+                                <div class="info-item">
+                                    <strong>Server Status</strong>
+                                    ${response.ok ? '✅ Healthy' : '❌ Error'}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    apiSection.insertAdjacentHTML('beforeend', testResults);
+                } else {
+                    throw new Error(data.error || 'API test failed');
+                }
+            } catch (error) {
+                loadingDiv.innerHTML = `❌ API Test Failed: ${error.message}`;
+                console.error('API test error:', error);
+            }
+        }
+
+        // Auto-load video info on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🌊 Cloudflare Stream Player loaded');
+            console.log('Available Videos:', Object.keys(videos));
+            console.log('Video 1 ID:', 'aa4b9efecfa75bf95475a6c0cd3be8a2');
+            console.log('Video 2 ID:', 'af8599af144c06286176ada093c93f6d');
+            
+            // Optional: Auto-load video info after a delay
+            setTimeout(() => {
+                console.log('Ready to load video information...');
+                // loadVideoInfo('aa4b9efecfa75bf95475a6c0cd3be8a2', 'video1-info');
+            }, 2000);
+        });
+
+        // Handle iframe load events for both videos
+        const iframes = document.querySelectorAll('iframe');
+        iframes.forEach((iframe, index) => {
+            iframe.addEventListener('load', function() {
+                console.log(`✅ Video ${index + 1} iframe loaded successfully`);
+            });
+
+            iframe.addEventListener('error', function() {
+                console.error(`❌ Video ${index + 1} iframe failed to load`);
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  gymnastics-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5004:5004"
+    environment:
+      - PORT=5004
+      - GIN_MODE=release
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - MONGODB_URI=${MONGODB_URI}
+      - CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID}
+      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
+      - MEDIAPIPE_SERVER_URL=${MEDIAPIPE_SERVER_URL:-http://localhost:8000}
+      - ANALYTICS_SERVICE_URL=${ANALYTICS_SERVICE_URL:-http://localhost:8080}
+    volumes:
+      - ./tmp:/root/tmp
+      - ./uploads:/root/uploads
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - gymnastics-network
+
+networks:
+  gymnastics-network:
+    driver: bridge
+
+

@@ -1,0 +1,52 @@
+[
+  {
+    "test_case": {
+      "name": "Front Aerial on Beam (CRITICAL)",
+      "youtube_id": "-s9oIkWY8Rg",
+      "expected_class": 64,
+      "expected_name": "Free Aerial Walkover Forward",
+      "expected_rotation": "forward",
+      "description": "Should be classified as forward rotation, NOT sideward"
+    },
+    "job_id": "job_1760730529409941000",
+    "result": {
+      "frame_mappings": {},
+      "batch_results": [],
+      "total_frames": 25,
+      "batch_count": 3,
+      "avg_batch_ms": 0
+    },
+    "analysis": {
+      "success": false,
+      "error": "No classification results",
+      "rotation_correct": false,
+      "class_correct": false
+    },
+    "timestamp": "2025-10-17T14:49:49.574287"
+  },
+  {
+    "test_case": {
+      "name": "Front Aerial on Floor",
+      "youtube_id": "TRhv_dblwTc",
+      "expected_class": 26,
+      "expected_name": "Aerial Walkover Forward",
+      "expected_rotation": "forward",
+      "description": "Should be classified as forward rotation"
+    },
+    "job_id": "job_1760730600330436000",
+    "result": {
+      "frame_mappings": {},
+      "batch_results": [],
+      "total_frames": 25,
+      "batch_count": 3,
+      "avg_batch_ms": 0
+    },
+    "analysis": {
+      "success": false,
+      "error": "No classification results",
+      "rotation_correct": false,
+      "class_correct": false
+    },
+    "timestamp": "2025-10-17T14:50:40.449345"
+  }
+]

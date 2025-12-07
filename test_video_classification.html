@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gymnastics Video Classifier</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            padding: 40px;
+        }
+
+        .upload-section {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 2px dashed #667eea;
+        }
+
+        .upload-area {
+            text-align: center;
+            padding: 40px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-area:hover {
+            background: #e9ecef;
+        }
+
+        .upload-area.dragover {
+            background: #e7f1ff;
+            border-color: #0066cc;
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+        }
+
+        .form-group input {
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .selected-file {
+            background: #e7f1ff;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .selected-file.show {
+            display: block;
+        }
+
+        .progress-section {
+            display: none;
+            margin: 30px 0;
+        }
+
+        .progress-section.show {
+            display: block;
+        }
+
+        .progress-bar {
+            height: 30px;
+            background: #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+        }
+
+        .status-message {
+            text-align: center;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 10px 0;
+            font-weight: 600;
+        }
+
+        .status-pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-processing {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .status-completed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-failed {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .results-section {
+            display: none;
+            margin-top: 30px;
+        }
+
+        .results-section.show {
+            display: block;
+        }
+
+        .results-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .results-body {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 0 0 10px 10px;
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .metric-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .metric-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .metric-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .technique-list {
+            margin-top: 20px;
+        }
+
+        .technique-item {
+            background: white;
+            padding: 20px;
+            margin: 10px 0;
+            border-radius: 10px;
+            border-left: 5px solid #667eea;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s;
+        }
+
+        .technique-item:hover {
+            transform: translateX(5px);
+        }
+
+        .technique-name {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .technique-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .detail-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .detail-label {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .apparatus-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        .badge-bb {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .badge-fx {
+            background: #f3e5f5;
+            color: #7b1fa2;
+        }
+
+        .badge-ub {
+            background: #fff3e0;
+            color: #e65100;
+        }
+
+        .badge-vt {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .json-view {
+            background: #282c34;
+            color: #abb2bf;
+            padding: 20px;
+            border-radius: 10px;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            margin-top: 20px;
+        }
+
+        .toggle-json {
+            margin-top: 10px;
+            background: #6c757d;
+            color: white;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤸‍♀️ Gymnastics Video Classifier</h1>
+            <p>Upload a gymnastics video and get AI-powered technique classification</p>
+        </div>
+
+        <div class="main-content">
+            <!-- Tab Selector -->
+            <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                <button class="btn btn-primary" id="uploadTab" style="flex: 1;">
+                    📹 Upload Video File
+                </button>
+                <button class="btn" id="youtubeTab" style="flex: 1; background: #6c757d; color: white;">
+                    🌐 YouTube URL
+                </button>
+            </div>
+
+            <!-- Upload Section -->
+            <div class="upload-section" id="uploadSection">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📹</div>
+                    <h3>Drop your video here or click to browse</h3>
+                    <p style="color: #666; margin-top: 10px;">Supported formats: MP4, MOV, AVI, WebM</p>
+                    <input type="file" id="videoInput" class="file-input" accept="video/*">
+                </div>
+
+                <div class="selected-file" id="selectedFile">
+                    <strong>Selected:</strong> <span id="fileName"></span>
+                    (<span id="fileSize"></span>)
+                </div>
+
+                <div class="options-grid">
+                    <div class="form-group">
+                        <label for="fps">Frames Per Second</label>
+                        <input type="number" id="fps" value="10" min="1" max="60">
+                    </div>
+                    <div class="form-group">
+                        <label for="startTime">Start Time (seconds)</label>
+                        <input type="number" id="startTime" value="" placeholder="Optional" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label for="endTime">End Time (seconds)</label>
+                        <input type="number" id="endTime" value="" placeholder="Optional" step="0.1">
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 20px;">
+                    <button class="btn btn-primary" id="uploadBtn" disabled>
+                        🚀 Upload & Classify Video
+                    </button>
+                </div>
+            </div>
+
+            <!-- YouTube Section -->
+            <div class="upload-section" id="youtubeSection" style="display: none;">
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <div class="upload-icon">🌐</div>
+                    <h3>Download & Classify YouTube Video</h3>
+                    <p style="color: #666; margin-top: 10px;">Paste a YouTube URL to automatically download and classify</p>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label for="youtubeUrl">YouTube URL</label>
+                    <input type="text" id="youtubeUrl" placeholder="https://www.youtube.com/watch?v=..." 
+                           style="padding: 15px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 1em; width: 100%;">
+                    <p style="color: #666; font-size: 0.9em; margin-top: 5px;">
+                        Example: https://www.youtube.com/watch?v=-s9oIkWY8Rg&t=74s
+                    </p>
+                </div>
+
+                <div class="options-grid">
+                    <div class="form-group">
+                        <label for="ytFps">Frames Per Second</label>
+                        <input type="number" id="ytFps" value="10" min="1" max="60">
+                    </div>
+                    <div class="form-group">
+                        <label for="ytStartTime">Start Time (seconds)</label>
+                        <input type="number" id="ytStartTime" value="" placeholder="Optional" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label for="ytEndTime">End Time (seconds)</label>
+                        <input type="number" id="ytEndTime" value="" placeholder="Optional" step="0.1">
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 20px;">
+                    <button class="btn btn-primary" id="youtubeBtn" disabled>
+                        🚀 Download & Classify YouTube Video
+                    </button>
+                </div>
+            </div>
+
+            <!-- Progress Section -->
+            <div class="progress-section" id="progressSection">
+                <h3>Processing Status</h3>
+                <div class="status-message" id="statusMessage"></div>
+                <div class="spinner" id="spinner"></div>
+                <div style="margin-top: 20px; font-size: 0.9em; color: #666;">
+                    <p>⏳ This may take 30-120 seconds depending on video length...</p>
+                    <p style="margin-top: 10px;">💡 <strong>Tip:</strong> YouTube downloads + frame extraction + AI classification can take time. Please be patient!</p>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div class="results-section" id="resultsSection">
+                <div class="results-header">
+                    <h2>📊 Classification Results</h2>
+                </div>
+                <div class="results-body">
+                    <div class="metric-grid" id="metricsGrid"></div>
+                    <div class="technique-list" id="techniqueList"></div>
+                    <button class="btn toggle-json" id="toggleJson">View Raw JSON</button>
+                    <div class="json-view" id="jsonView" style="display: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5004/api/v1';
+        let selectedFile = null;
+        let currentJobId = null;
+
+        // DOM Elements
+        const uploadArea = document.getElementById('uploadArea');
+        const videoInput = document.getElementById('videoInput');
+        const selectedFileDiv = document.getElementById('selectedFile');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const progressSection = document.getElementById('progressSection');
+        const resultsSection = document.getElementById('resultsSection');
+        const statusMessage = document.getElementById('statusMessage');
+        const spinner = document.getElementById('spinner');
+        const metricsGrid = document.getElementById('metricsGrid');
+        const techniqueList = document.getElementById('techniqueList');
+        const jsonView = document.getElementById('jsonView');
+        const toggleJsonBtn = document.getElementById('toggleJson');
+
+        // Tab elements
+        const uploadTab = document.getElementById('uploadTab');
+        const youtubeTab = document.getElementById('youtubeTab');
+        const uploadSection = document.getElementById('uploadSection');
+        const youtubeSection = document.getElementById('youtubeSection');
+        const youtubeUrl = document.getElementById('youtubeUrl');
+        const youtubeBtn = document.getElementById('youtubeBtn');
+
+        // Tab switching
+        uploadTab.addEventListener('click', () => {
+            uploadTab.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+            youtubeTab.style.background = '#6c757d';
+            uploadSection.style.display = 'block';
+            youtubeSection.style.display = 'none';
+        });
+
+        youtubeTab.addEventListener('click', () => {
+            youtubeTab.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+            uploadTab.style.background = '#6c757d';
+            uploadSection.style.display = 'none';
+            youtubeSection.style.display = 'block';
+        });
+
+        // YouTube URL validation
+        youtubeUrl.addEventListener('input', () => {
+            const url = youtubeUrl.value.trim();
+            youtubeBtn.disabled = !url || !isValidYouTubeUrl(url);
+        });
+
+        function isValidYouTubeUrl(url) {
+            const patterns = [
+                /youtube\.com\/watch\?v=/,
+                /youtu\.be\//,
+                /youtube\.com\/embed\//
+            ];
+            return patterns.some(pattern => pattern.test(url));
+        }
+
+        // File Upload Handlers
+        uploadArea.addEventListener('click', () => videoInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        videoInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            selectedFile = file;
+            fileName.textContent = file.name;
+            fileSize.textContent = formatFileSize(file.size);
+            selectedFileDiv.classList.add('show');
+            uploadBtn.disabled = false;
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        // Upload and Classify
+        uploadBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            // Reset UI
+            resultsSection.classList.remove('show');
+            progressSection.classList.add('show');
+            uploadBtn.disabled = true;
+
+            // Prepare form data
+            const formData = new FormData();
+            formData.append('video', selectedFile);
+            formData.append('fps', document.getElementById('fps').value);
+            
+            const startTime = document.getElementById('startTime').value;
+            const endTime = document.getElementById('endTime').value;
+            if (startTime) formData.append('start_time', startTime);
+            if (endTime) formData.append('end_time', endTime);
+            formData.append('auto_cleanup', 'false');
+
+            try {
+                // Upload video
+                updateStatus('pending', 'Uploading video and extracting frames...');
+                
+                const uploadResponse = await fetch(`${API_BASE}/classify/video`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const uploadData = await uploadResponse.json();
+                
+                if (!uploadResponse.ok) {
+                    throw new Error(uploadData.error || 'Upload failed');
+                }
+
+                currentJobId = uploadData.job_id;
+                
+                updateStatus('processing', `Frames extracted: ${uploadData.frame_count}. Classifying techniques...`);
+                
+                // Poll for results
+                await pollJobStatus(currentJobId);
+
+            } catch (error) {
+                updateStatus('failed', `Error: ${error.message}`);
+                spinner.style.display = 'none';
+                uploadBtn.disabled = false;
+            }
+        });
+
+        // YouTube Classification
+        youtubeBtn.addEventListener('click', async () => {
+            const url = youtubeUrl.value.trim();
+            if (!url || !isValidYouTubeUrl(url)) {
+                alert('Please enter a valid YouTube URL');
+                return;
+            }
+
+            // Reset UI
+            resultsSection.classList.remove('show');
+            progressSection.classList.add('show');
+            youtubeBtn.disabled = true;
+
+            // Prepare request
+            const requestData = {
+                url: url,
+                fps: parseInt(document.getElementById('ytFps').value) || 10,
+            };
+
+            const startTime = document.getElementById('ytStartTime').value;
+            const endTime = document.getElementById('ytEndTime').value;
+            if (startTime) requestData.start_time = parseFloat(startTime);
+            if (endTime) requestData.end_time = parseFloat(endTime);
+
+            try {
+                // Send YouTube URL to server
+                updateStatus('pending', 'Downloading YouTube video...');
+                
+                const response = await fetch(`${API_BASE}/classify/youtube`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestData)
+                });
+
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.error || 'YouTube download failed');
+                }
+
+                currentJobId = data.job_id;
+                
+                updateStatus('processing', `Downloaded! Extracted ${data.frame_count} frames. Classifying techniques...`);
+                
+                // Poll for results
+                await pollJobStatus(currentJobId);
+
+            } catch (error) {
+                updateStatus('failed', `Error: ${error.message}`);
+                spinner.style.display = 'none';
+                youtubeBtn.disabled = false;
+            }
+        });
+
+        async function pollJobStatus(jobId) {
+            const maxAttempts = 180; // Increased from 60 to 180 (6 minutes total)
+            let attempts = 0;
+
+            const poll = setInterval(async () => {
+                attempts++;
+
+                // Update status message with progress
+                if (attempts % 5 === 0) {
+                    updateStatus('processing', `Still processing... (${Math.floor(attempts * 2 / 60)} min ${(attempts * 2) % 60} sec)`);
+                }
+
+                try {
+                    const response = await fetch(`${API_BASE}/classify/job/${jobId}`);
+                    const data = await response.json();
+
+                    if (data.status === 'completed') {
+                        clearInterval(poll);
+                        updateStatus('completed', 'Classification completed! 🎉');
+                        spinner.style.display = 'none';
+                        displayResults(data);
+                        uploadBtn.disabled = false;
+                        youtubeBtn.disabled = false;
+                    } else if (data.status === 'failed') {
+                        clearInterval(poll);
+                        updateStatus('failed', `Classification failed: ${data.error}`);
+                        spinner.style.display = 'none';
+                        uploadBtn.disabled = false;
+                        youtubeBtn.disabled = false;
+                    } else if (attempts >= maxAttempts) {
+                        clearInterval(poll);
+                        updateStatus('failed', `Timeout: Classification took too long (${maxAttempts * 2} seconds). The job may still be processing - check the server logs.`);
+                        spinner.style.display = 'none';
+                        uploadBtn.disabled = false;
+                        youtubeBtn.disabled = false;
+                    }
+                } catch (error) {
+                    console.error('Polling error:', error);
+                }
+            }, 2000);
+        }
+
+        function updateStatus(status, message) {
+            statusMessage.className = `status-message status-${status}`;
+            statusMessage.textContent = message;
+        }
+
+        function displayResults(data) {
+            progressSection.classList.remove('show');
+            resultsSection.classList.add('show');
+
+            // Display metrics
+            const result = data.result;
+            const techniques = groupTechniques(result.frame_mappings);
+            
+            metricsGrid.innerHTML = `
+                <div class="metric-card">
+                    <div class="metric-label">Total Frames</div>
+                    <div class="metric-value">${result.total_frames}</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Techniques Found</div>
+                    <div class="metric-value">${techniques.length}</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Processing Time</div>
+                    <div class="metric-value">${(data.processing_time_ms / 1000).toFixed(1)}s</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Batches Processed</div>
+                    <div class="metric-value">${result.batch_count}</div>
+                </div>
+            `;
+
+            // Display techniques
+            techniqueList.innerHTML = '<h3>Detected Techniques:</h3>';
+            techniques.forEach((tech, index) => {
+                const apparatus = getApparatus(tech.action);
+                const apparatusClass = tech.action.substring(0, 2);
+                const actionName = tech.action.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                
+                techniqueList.innerHTML += `
+                    <div class="technique-item">
+                        <div class="technique-name">${index + 1}. ${actionName}</div>
+                        <div class="technique-details">
+                            <div class="detail-item">
+                                <span class="detail-label">Class ID</span>
+                                <span>${tech.class_id}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Frame Range</span>
+                                <span>${tech.start_frame} → ${tech.end_frame}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Frame Count</span>
+                                <span>${tech.frame_count} frames</span>
+                            </div>
+                        </div>
+                        <span class="apparatus-badge badge-${apparatusClass}">${apparatus}</span>
+                    </div>
+                `;
+            });
+
+            // Store JSON for viewing
+            jsonView.textContent = JSON.stringify(data, null, 2);
+        }
+
+        function groupTechniques(frameMappings) {
+            const techniques = [];
+            let current = null;
+
+            Object.keys(frameMappings).sort().forEach(frameName => {
+                const classification = frameMappings[frameName];
+                
+                if (current && current.action === classification.action) {
+                    current.end_frame = frameName;
+                    current.frame_count++;
+                } else {
+                    if (current) techniques.push(current);
+                    current = {
+                        action: classification.action,
+                        class_id: classification.class_id,
+                        start_frame: frameName,
+                        end_frame: frameName,
+                        frame_count: 1
+                    };
+                }
+            });
+
+            if (current) techniques.push(current);
+            return techniques.filter(t => t.action !== 'transition');
+        }
+
+        function getApparatus(action) {
+            const prefix = action.substring(0, 2);
+            const map = {
+                'bb': 'Balance Beam',
+                'fx': 'Floor Exercise',
+                'ub': 'Uneven Bars',
+                'vt': 'Vault'
+            };
+            return map[prefix] || 'Unknown';
+        }
+
+        toggleJsonBtn.addEventListener('click', () => {
+            if (jsonView.style.display === 'none') {
+                jsonView.style.display = 'block';
+                toggleJsonBtn.textContent = 'Hide Raw JSON';
+            } else {
+                jsonView.style.display = 'none';
+                toggleJsonBtn.textContent = 'View Raw JSON';
+            }
+        });
+    </script>
+</body>
+</html>
+
